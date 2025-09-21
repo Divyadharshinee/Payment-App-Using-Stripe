@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <!-- templates/payments/cart.html -->
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h3>Cart Debug Information</h3>
+        
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>Session Cart Data</h5>
+            </div>
+            <div class="card-body">
+                <pre>{{ cart|pprint }}</pre>
+            </div>
+        </div>
+
+        {% if cart_items %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>Processed Cart Items</h5>
+            </div>
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Product ID</th>
+                            <th>Product Name</th>
+                            <th>Price</th>
+                            <th>Quantity</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in cart_items %}
+                        <tr>
+                            <td>{{ item.product.id }}</td>
+                            <td>{{ item.product.name }}</td>
+                            <td>${{ item.product.price }}</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>${{ item.total }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                
+                <div class="alert alert-info">
+                    <strong>Total Amount:</strong> ${{ total_amount }}<br>
+                    <strong>Total Cents:</strong> {{ total_amount|floatformat:2 }} × 100 = {{ total_amount|floatformat:0|add:"00"|slice:":2" }}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-warning">
+            No items in cart or unable to process cart items.
+        </div>
+        {% endif %}
+
+        <div class="mt-4">
+            <a href="{% url 'product_list' %}" class="btn btn-secondary">Back to Products</a>
+            {% if cart_items %}
+                <a href="{% url 'checkout' %}" class="btn btn-success">Proceed to Checkout</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <!-- templates/payments/checkout.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container">
+    <div class="row">
+        <div class="col-md-8">
+            <h3>Order Summary</h3>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Quantity</th>
+                        <th>Price</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in cart_items %}
+                    <tr>
+                        <td>{{ item.product.name }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>${{ item.product.price }}</td>
+                        <td>${{ item.total }}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr>
+                        <td colspan="3"><strong>Total</strong></td>
+                        <td><strong>${{ total_amount }}</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="col-md-4">
+            <h3>Payment Details</h3>
+            <form id="payment-form">
+                {% csrf_token %}
+                
+                <div class="mb-3">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" class="form-control" required>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="first_name">First Name</label>
+                    <input type="text" id="first_name" name="first_name" class="form-control" required>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="last_name">Last Name</label>
+                    <input type="text" id="last_name" name="last_name" class="form-control" required>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="address">Address</label>
+                    <input type="text" id="address" name="address" class="form-control" required>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="city">City</label>
+                    <input type="text" id="city" name="city" class="form-control" required>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="postal_code">Postal Code</label>
+                    <input type="text" id="postal_code" name="postal_code" class="form-control" required>
+                </div>
+
+                <div class="mb-3">
+                    <label>Card Details</label>
+                    <div id="card-element" style="padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+                        <!-- Stripe card element goes here -->
+                    </div>
+                    <div id="card-errors" style="color: red; margin-top: 10px;"></div>
+                </div>
+
+                <button id="submit-button" type="submit" class="btn btn-primary">
+                    <span id="button-text">Pay ${{ total_amount }}</span>
+                    <span id="spinner" style="display: none;">Processing...</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+// Simple Stripe checkout
+const stripe = Stripe('{{ stripe_publishable_key }}');
+const elements = stripe.elements();
+const cardElement = elements.create('card');
+cardElement.mount('#card-element');
+
+const form = document.getElementById('payment-form');
+const submitButton = document.getElementById('submit-button');
+const buttonText = document.getElementById('button-text');
+const spinner = document.getElementById('spinner');
+
+// Show card errors
+cardElement.on('change', function(event) {
+    const displayError = document.getElementById('card-errors');
+    if (event.error) {
+        displayError.textContent = event.error.message;
+    } else {
+        displayError.textContent = '';
+    }
+});
+
+// Handle form submission
+form.addEventListener('submit', async function(event) {
+    event.preventDefault();
+    
+    // Show loading
+    submitButton.disabled = true;
+    buttonText.style.display = 'none';
+    spinner.style.display = 'inline';
+    
+    try {
+        // Step 1: Create payment intent
+        const response = await fetch('{% url "create_payment_intent" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                amount: parseFloat('{{ total_amount }}') * 100 // Convert to cents
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (!response.ok || data.error) {
+            throw new Error(data.error || 'Payment setup failed');
+        }
+        
+        // Step 2: Confirm payment
+        const result = await stripe.confirmCardPayment(data.client_secret, {
+            payment_method: {
+                card: cardElement,
+                billing_details: {
+                    name: document.getElementById('first_name').value + ' ' + document.getElementById('last_name').value,
+                    email: document.getElementById('email').value
+                }
+            }
+        });
+        
+        if (result.error) {
+            throw new Error(result.error.message);
+        }
+        
+        // Step 3: Process successful payment
+        const processResponse = await fetch('{% url "process_payment" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                payment_intent_id: result.paymentIntent.id,
+                customer_details: {
+                    email: document.getElementById('email').value,
+                    first_name: document.getElementById('first_name').value,
+                    last_name: document.getElementById('last_name').value,
+                    address: document.getElementById('address').value,
+                    city: document.getElementById('city').value,
+                    postal_code: document.getElementById('postal_code').value
+                }
+            })
+        });
+        
+        const processData = await processResponse.json();
+        
+        if (processData.success) {
+            window.location.href = processData.redirect_url;
+        } else {
+            throw new Error(processData.error || 'Payment processing failed');
+        }
+        
+    } catch (error) {
+        // Show error message
+        alert('Error: ' + error.message);
+        console.error('Payment error:', error);
+    } finally {
+        // Reset button
+        submitButton.disabled = false;
+        buttonText.style.display = 'inline';
+        spinner.style.display = 'none';
+    }
+});
+</script>
+{% endblock %}
+</body>
+</html>
