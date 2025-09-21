@@ -20,8 +20,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 # Stripe Settings (Test Mode)
-STRIPE_PUBLISHABLE_KEY = config('STRIPE_PUBLISHABLE_KEY', default='pk_test_51S9RcUGwn0O06SypiChu2TNab1UuxSpjbvEFKJ2a5PNEIbWQUAUdC1J36OQ1m6NBE8621GgqggmwBVp8d2OPtpKs00CAC7kZQ7')
-STRIPE_SECRET_KEY = config('STRIPE_SECRET_KEY', default='sk_test_51S9RcUGwn0O06SypQM4ZTPxfQ9SAixUByj8GQmjpSozJzsnVTXFw7ucYt9WBF6ovfwfxHgopCbeIIPgp0ASDVvpa007E4i5jdy')
 
 
 
